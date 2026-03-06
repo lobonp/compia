@@ -27,3 +27,6 @@ build/
 # mypy and pyre static analysis caches
 .mypy_cache/
 .pyre/
+
+# db related
+*.db

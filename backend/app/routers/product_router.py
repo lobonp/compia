@@ -1,0 +1,27 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from typing import List
+
+from app.schemas.product import ProductCreate, ProductResponse
+from app.services.product_service import ProductService
+from app.core.database import get_db
+
+router = APIRouter(prefix="/products")
+
+@router.post("/")
+def create_product(
+    product: ProductCreate,
+    db: Session = Depends(get_db)
+):
+
+    return ProductService.create_product(db, product)
+
+
+@router.get("/", response_model=List[ProductResponse])
+def get_products(db: Session = Depends(get_db)):
+    return ProductService.get_all_products(db)
+
+
+@router.get("/category/{category}", response_model=List[ProductResponse])
+def get_products_by_category(category: str, db: Session = Depends(get_db)):
+    return ProductService.get_products_by_category(db, category)
