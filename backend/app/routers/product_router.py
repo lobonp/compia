@@ -5,12 +5,14 @@ from typing import List
 from app.schemas.product import ProductCreate, ProductResponse
 from app.services.product_service import ProductService
 from app.core.database import get_db
+from app.core.security import require_roles
 
 router = APIRouter(prefix="/products")
 
 @router.post("/")
 def create_product(
     product: ProductCreate,
+    user: int = Depends(require_roles(["admin", "editor"])),
     db: Session = Depends(get_db)
 ):
 

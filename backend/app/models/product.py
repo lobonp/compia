@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, Text
+from sqlalchemy import Column, Integer, String, Float, Text
 from app.core.database import Base
 
 class Product(Base):
@@ -10,4 +10,4 @@ class Product(Base):
     price = Column(Float)
     type = Column(String)  # physical, ebook, kit
     stock = Column(Integer, nullable=True)
-    # category_id = Column(Integer, ForeignKey("categories.id")) precisa adicionar ao bd
+    category = Column(String)
