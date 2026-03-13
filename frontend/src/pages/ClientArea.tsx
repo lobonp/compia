@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { LogOut, Package } from "lucide-react";
+import { LogOut, Package, Download } from "lucide-react";
 
 const statusLabels: Record<string, { label: string; variant: "default" | "secondary" | "outline" }> = {
   pending: { label: "Pendente", variant: "outline" },
@@ -72,15 +72,33 @@ const ClientArea = () => {
                         <span className="font-heading font-bold">{orderTitle}</span>
                         <Badge variant={st.variant as any}>{st.label}</Badge>
                       </div>
-                      <div className="space-y-1 text-sm">
-                        {order.items.map((item, idx) => (
-                          <div key={idx} className="flex justify-between">
-                            <span className="text-muted-foreground">{item.quantity}x {item.product.title}</span>
-                            <span>R$ {(item.product.price * item.quantity).toFixed(2).replace(".", ",")}</span>
-                          </div>
-                        ))}
+                      <div className="space-y-3 text-sm">
+                        {order.items.map((item, idx) => {
+                          const canDownload = item.product.type === "ebook" && order.status !== "pending";
+
+                          return (
+                            <div key={idx} className="flex flex-col gap-2 border-b border-border/50 pb-3 last:border-0 last:pb-0">
+                              <div className="flex justify-between items-center">
+                                <span className="text-muted-foreground">{item.quantity}x {item.product.title}</span>
+                                <span>R$ {(item.product.price * item.quantity).toFixed(2).replace(".", ",")}</span>
+                              </div>
+                              {canDownload && (
+                                <div className="flex justify-start mt-1">
+                                  <Button 
+                                    size="sm" 
+                                    className="h-9 gap-2 text-xs bg-blue-600 text-white hover:bg-blue-700 font-semibold"
+                                    onClick={() => window.open(item.product.image, "_blank")}
+                                  >
+                                    <Download className="h-4 w-4" />
+                                    Baixar e ler meu e-book
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
-                      <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+                      <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
                         <span className="text-xs text-muted-foreground">
                           {new Date(order.createdAt).toLocaleDateString("pt-BR")}
                         </span>

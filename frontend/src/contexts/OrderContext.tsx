@@ -28,7 +28,18 @@ export function OrderProvider({ children }: { children: ReactNode }) {
             userEmail: o.user_email, 
             userName: o.user_name,
             items: o.items.map((i: any) => ({
-                product: { id: String(i.product_id), title: i.product_name, price: i.price },
+                product: { 
+                    id: String(i.product_id), 
+                    title: i.product_name, 
+                    price: i.price,
+                    type: i.product_type,
+                    image: i.product_image,
+                    author: "",
+                    description: "",
+                    category: "",
+                    tags: [],
+                    rating: 0
+                },
                 quantity: i.quantity
             })),
             totalPrice: o.total_price,
@@ -53,7 +64,18 @@ export function OrderProvider({ children }: { children: ReactNode }) {
             userEmail: o.user_email,
             userName: o.user_name,
             items: o.items.map((i: any) => ({
-                product: { id: String(i.product_id), title: i.product_name, price: i.price },
+                product: { 
+                    id: String(i.product_id), 
+                    title: i.product_name, 
+                    price: i.price,
+                    type: i.product_type,
+                    image: i.product_image,
+                    author: "",
+                    description: "",
+                    category: "",
+                    tags: [],
+                    rating: 0
+                },
                 quantity: i.quantity
             })),
             totalPrice: o.total_price,

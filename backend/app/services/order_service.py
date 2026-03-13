@@ -21,11 +21,16 @@ class OrderService:
             raise HTTPException(status_code=400, detail="Carrinho vazio")
 
         total_price = 0
+        needs_shipping = False
 
         for item in items:
             product = db.query(Product).filter(Product.id == item.product_id).first()
             if not product:
                 raise HTTPException(status_code=404, detail="Produto não encontrado")
+            
+            if product.type in ["physical", "kit"]:
+                needs_shipping = True
+
             if product.type == "physical":
                 if product.stock is None or product.stock < item.quantity:
                     raise HTTPException(
@@ -34,12 +39,15 @@ class OrderService:
                     )
             total_price += product.price * item.quantity
 
+        # Se for só e-book, o status já é "Entregue". Se tiver livro físico/kit, "Confirmado".
+        initial_status = "confirmed" if needs_shipping else "delivered"
+
         order = Order(
             user_id=user_id,
             total_price=total_price,
             payment_method=data.payment_method,
             delivery_method=data.delivery_method,
-            status="confirmed"
+            status=initial_status
         )
         db.add(order)
         db.commit()
@@ -76,7 +84,9 @@ class OrderService:
                     "product_id": i.product_id,
                     "product_name": product.name if product else "Produto Removido",
                     "quantity": i.quantity,
-                    "price": i.price
+                    "price": i.price,
+                    "product_type": product.type if product else "physical",
+                    "product_image": product.image if product else "https://via.placeholder.com/150"
                 })
             
             result.append({
@@ -107,7 +117,9 @@ class OrderService:
                     "product_id": i.product_id,
                     "product_name": product.name if product else "Produto Removido",
                     "quantity": i.quantity,
-                    "price": i.price
+                    "price": i.price,
+                    "product_type": product.type if product else "physical",
+                    "product_image": product.image if product else "https://via.placeholder.com/150"
                 })
             
             result.append({
