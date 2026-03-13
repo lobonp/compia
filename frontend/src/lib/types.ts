@@ -40,3 +40,24 @@ export interface Order {
   status: "pending" | "confirmed" | "shipped" | "delivered";
   createdAt: string;
 }
+
+export interface ShippingProduct {
+  id?: string;
+  width: number;
+  height: number;
+  length: number;
+  weight: number;
+  insurance_value?: number;
+  quantity: number;
+}
+
+export interface ShippingOption {
+  id?: number | string;
+  name?: string;
+  price?: number | string;
+  delivery_time?: number;
+  custom_price?: number | string;
+  custom_delivery_time?: number;
+  company?: { name?: string };
+  error?: string;
+}
