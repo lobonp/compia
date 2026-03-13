@@ -7,6 +7,8 @@ class OrderItemResponse(BaseModel):
     product_name: str
     quantity: int
     price: float
+    product_type: str
+    product_image: Optional[str] = None
 
     class Config:
         from_attributes = True
