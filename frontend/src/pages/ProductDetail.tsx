@@ -35,6 +35,7 @@ const ProductDetail = () => {
 
   const config = typeLabels[product.type];
   const Icon = config.icon;
+  const isOutOfStock = product.type === "physical" && (product.stock === null || product.stock === 0);
   const maxQty = product.type === "physical" ? (product.stock || 1) : 99;
 
   return (
@@ -44,41 +45,46 @@ const ProductDetail = () => {
           <ArrowLeft className="h-4 w-4" /> Voltar ao catálogo
         </Link>
 
-        <div className="grid gap-10 md:grid-cols-2">
-          {/* Image */}
-          <div className="aspect-[3/4] overflow-hidden rounded-lg bg-muted">
+        <div className="grid gap-8 md:grid-cols-2 lg:gap-12">
+          <div className="overflow-hidden rounded-2xl border border-border bg-muted">
             <img src={product.image} alt={product.title} className="h-full w-full object-cover" />
           </div>
 
-          {/* Info */}
-          <div className="flex flex-col">
-            <Badge variant="outline" className="mb-3 w-fit gap-1">
-              <Icon className="h-3 w-3" />
-              {config.label}
-            </Badge>
+          <div className="flex flex-col py-4">
+            <div className="mb-6">
+              <div className="mb-4 flex items-center justify-between">
+                <Badge variant="secondary" className="gap-1">
+                  <Icon className="h-3 w-3" />
+                  {config.label}
+                </Badge>
+                {isOutOfStock && <Badge variant="destructive">Fora de Estoque</Badge>}
+                {product.type === "physical" && !isOutOfStock && (
+                  <span className="text-sm text-muted-foreground">{product.stock} em estoque</span>
+                )}
+              </div>
+              <h1 className="mb-2 font-heading text-3xl font-bold text-foreground md:text-4xl">
+                {product.title}
+              </h1>
+              <p className="text-lg text-muted-foreground">{product.author}</p>
+            </div>
 
-            <h1 className="mb-2 font-heading text-2xl font-bold text-foreground md:text-3xl">
-              {product.title}
-            </h1>
-            <p className="mb-4 text-sm text-muted-foreground">por {product.author}</p>
+            <div className="prose prose-sm mb-8 text-muted-foreground">
+              <p>{product.description}</p>
+            </div>
 
-
-            <p className="mb-6 leading-relaxed text-muted-foreground">{product.description}</p>
-
-            {/* Details */}
-            <div className="mb-6 grid grid-cols-2 gap-3 rounded-lg border border-border bg-muted/50 p-4 text-sm">
+            <div className="mb-8 space-y-2 text-sm text-muted-foreground">
               {product.pages && (
-                <div><span className="text-muted-foreground">Páginas:</span> <strong>{product.pages}</strong></div>
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <span>Páginas:</span> <strong>{product.pages}</strong>
+                </div>
               )}
               {product.isbn && (
-                <div><span className="text-muted-foreground">ISBN:</span> <strong>{product.isbn}</strong></div>
+                <div className="flex items-center justify-between border-b border-border pb-2">
+                  <span>ISBN:</span> <strong>{product.isbn}</strong>
+                </div>
               )}
-              {product.type === "physical" && (
-                <div><span className="text-muted-foreground">Estoque:</span> <strong>{product.stock} un.</strong></div>
-              )}
-              <div>
-                <span className="text-muted-foreground">Categoria:</span>{" "}
-                <strong className="capitalize">{product.category}</strong>
+              <div className="flex items-center justify-between border-b border-border pb-2">
+                <span>Categoria:</span> <strong className="capitalize">{product.category}</strong>
               </div>
             </div>
 
@@ -87,25 +93,31 @@ const ProductDetail = () => {
                 R$ {product.price.toFixed(2).replace(".", ",")}
               </span>
 
-              <div className="flex items-center gap-4">
-                <div className="flex items-center rounded-lg border border-border">
-                  <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => setQty(Math.max(1, qty - 1))}>
-                    <Minus className="h-4 w-4" />
-                  </Button>
-                  <span className="w-10 text-center font-medium">{qty}</span>
-                  <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => setQty(Math.min(maxQty, qty + 1))}>
-                    <Plus className="h-4 w-4" />
+              {isOutOfStock ? (
+                <Button disabled size="lg" className="w-full bg-muted text-muted-foreground">
+                  Fora de Estoque
+                </Button>
+              ) : (
+                <div className="flex items-center gap-4">
+                  <div className="flex items-center rounded-lg border border-border">
+                    <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => setQty(Math.max(1, qty - 1))}>
+                      <Minus className="h-4 w-4" />
+                    </Button>
+                    <span className="w-10 text-center font-medium">{qty}</span>
+                    <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => setQty(Math.min(maxQty, qty + 1))}>
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <Button
+                    size="lg"
+                    className="flex-1 gap-2 bg-secondary text-secondary-foreground hover:bg-secondary/90"
+                    onClick={() => addItem(product, qty)}
+                  >
+                    <ShoppingCart className="h-5 w-5" />
+                    Adicionar ao Carrinho
                   </Button>
                 </div>
-                <Button
-                  size="lg"
-                  className="flex-1 gap-2 bg-secondary text-secondary-foreground hover:bg-secondary/90"
-                  onClick={() => addItem(product, qty)}
-                >
-                  <ShoppingCart className="h-5 w-5" />
-                  Adicionar ao Carrinho
-                </Button>
-              </div>
+              )}
             </div>
           </div>
         </div>

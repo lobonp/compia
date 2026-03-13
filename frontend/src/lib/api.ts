@@ -3,6 +3,7 @@ import { Product, Category } from "./types";
 
 const API_BASE = "http://localhost:8000/products";
 const AUTH_BASE = "http://localhost:8000/auth";
+const CART_BASE = "http://localhost:8000/cart";
 
 export async function loginUser(email: string, password: string) {
   const formData = new URLSearchParams();
@@ -60,6 +61,33 @@ export async function createProductApi(product: Omit<Product, "id">, token: stri
   return response.json();
 }
 
+export async function updateProductApi(id: string, product: Omit<Product, "id">, token: string) {
+  const backendPayload = {
+    name: product.title,
+    author: product.author,
+    description: product.description,
+    price: product.price,
+    type: product.type,
+    category: product.category,
+    stock: product.stock || 0,
+    image: product.image,
+    pages: product.pages,
+    isbn: product.isbn
+  };
+
+  const response = await fetch(`${API_BASE}/${id}`, {
+    method: "PUT",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`
+    },
+    body: JSON.stringify(backendPayload),
+  });
+
+  if (!response.ok) throw new Error("Erro ao atualizar produto ou sem permissão.");
+  return response.json();
+}
+
 export async function fetchProducts(): Promise<Product[]> {
   const response = await fetch(`${API_BASE}/`);
   if (!response.ok) throw new Error("Erro ao buscar produtos");
@@ -89,4 +117,62 @@ export async function searchProducts(query: string): Promise<Product[]> {
       p.name.toLowerCase().includes(q) ||
       (p.author && p.author.toLowerCase().includes(q))
   );
+}
+
+// Rotas do Carrinho
+export async function fetchCartApi(token: string) {
+  const response = await fetch(`${CART_BASE}`, {
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!response.ok) throw new Error("Erro ao buscar carrinho");
+  return response.json();
+}
+
+export async function addToCartApi(productId: string, quantity: number, token: string) {
+  const response = await fetch(`${CART_BASE}/items`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`
+    },
+    body: JSON.stringify({ product_id: Number(productId), quantity })
+  });
+  if (!response.ok) {
+     const err = await response.json();
+     throw new Error(err.detail || "Erro ao adicionar ao carrinho");
+  }
+  return response.json();
+}
+
+export async function updateCartItemApi(productId: string, quantity: number, token: string) {
+  const response = await fetch(`${CART_BASE}/items/${productId}?quantity=${quantity}`, {
+    method: "PUT",
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!response.ok) {
+     const err = await response.json();
+     throw new Error(err.detail || "Erro ao atualizar carrinho");
+  }
+  return response.json();
+}
+
+export async function removeFromCartApi(productId: string, token: string) {
+  const response = await fetch(`${CART_BASE}/items/${productId}`, {
+    method: "DELETE",
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!response.ok) throw new Error("Erro ao remover do carrinho");
+  return response.json();
+}
+
+export async function checkoutCartApi(token: string) {
+  const response = await fetch(`${CART_BASE}/checkout`, {
+    method: "POST",
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || "Erro ao finalizar compra");
+  }
+  return response.json();
 }
