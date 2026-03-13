@@ -1,25 +1,30 @@
 import { useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { CreditCard, QrCode, Truck, MapPin, ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/layout/Layout";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
+import { useProducts } from "@/contexts/ProductContext";
 import { useOrders } from "@/contexts/OrderContext";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
+import { checkoutOrderApi } from "@/lib/api";
 
 type PaymentMethod = "card" | "pix";
 type DeliveryMethod = "shipping" | "pickup";
 
 const Checkout = () => {
-  const { items, totalPrice, clearCart } = useCart();
-  const { user, isAuthenticated } = useAuth();
-  const { addOrder } = useOrders();
+  const { items, totalPrice, refreshCart } = useCart();
+  const { user, isAuthenticated, isAdmin } = useAuth();
+  const { refreshProducts } = useProducts();
+  const { loadMyOrders, loadAllOrders } = useOrders();
+  const navigate = useNavigate();
+
   const [payment, setPayment] = useState<PaymentMethod>("card");
   const [delivery, setDelivery] = useState<DeliveryMethod>("shipping");
+  const [isLoading, setIsLoading] = useState(false);
 
-  // Require login
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" state={{ from: "/checkout" }} replace />;
   }
@@ -37,18 +42,33 @@ const Checkout = () => {
     );
   }
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addOrder({
-      userEmail: user.email,
-      userName: user.name,
-      items: [...items],
-      totalPrice,
-      paymentMethod: payment,
-      deliveryMethod: delivery,
-    });
-    clearCart();
-    toast.success("Pedido realizado com sucesso!");
+    setIsLoading(true);
+
+    const token = localStorage.getItem("compia_token");
+    if (!token) {
+        toast.error("Você precisa estar logado!");
+        setIsLoading(false);
+        return;
+    }
+
+    try {
+        await checkoutOrderApi(payment, delivery, token);
+
+        await refreshCart();
+        await refreshProducts();
+        
+        await loadMyOrders();
+        if (isAdmin) await loadAllOrders();
+
+        toast.success("Pedido realizado com sucesso!");
+        navigate("/minha-conta");
+    } catch (error: any) {
+        toast.error(error.message || "Erro ao processar pedido. Verifique o estoque.");
+    } finally {
+        setIsLoading(false);
+    }
   };
 
   return (
@@ -165,8 +185,8 @@ const Checkout = () => {
               <span>Total</span>
               <span>R$ {totalPrice.toFixed(2).replace(".", ",")}</span>
             </div>
-            <Button type="submit" size="lg" className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90">
-              Confirmar Pedido
+            <Button type="submit" disabled={isLoading} size="lg" className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90">
+              {isLoading ? "Processando..." : "Confirmar Pedido"}
             </Button>
           </div>
         </form>

@@ -1,0 +1,35 @@
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Byte-code files
+*.pyc
+__pycache__/
+
+# Build artifacts
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# Testing and coverage
+.coverage
+.pytest_cache/
+
+# IDE specific files (e.g. PyCharm)
+.idea/
+
+# mypy and pyre static analysis caches
+.mypy_cache/
+.pyre/
+
+# db related
+*.db
+
+# logs
+*.log

@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { Product, CartItem } from "@/lib/types";
 import { useAuth } from "@/contexts/AuthContext";
+import { useProducts } from "@/contexts/ProductContext";
+import { fetchCartApi, addToCartApi, updateCartItemApi, removeFromCartApi } from "@/lib/api";
 import { toast } from "sonner";
 
 interface CartContextType {
@@ -9,6 +11,7 @@ interface CartContextType {
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
   clearCart: () => void;
+  refreshCart: () => Promise<void>;
   totalItems: number;
   totalPrice: number;
 }
@@ -16,74 +19,129 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | null>(null);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
-  const [cartsByUser, setCartsByUser] = useState<Record<string, CartItem[]>>({});
+  const { isAuthenticated } = useAuth();
+  const { products } = useProducts();
+  const [items, setItems] = useState<CartItem[]>([]);
 
-  const userKey = user?.email ?? "__guest__";
-  const items = cartsByUser[userKey] ?? [];
-
-  const setItems = useCallback(
-    (updater: (prev: CartItem[]) => CartItem[]) => {
-      setCartsByUser((prev) => ({
-        ...prev,
-        [userKey]: updater(prev[userKey] ?? []),
-      }));
-    },
-    [userKey]
-  );
-
-  const addItem = useCallback((product: Product, quantity = 1) => {
-    setItems((prev) => {
-      const existing = prev.find((i) => i.product.id === product.id);
-      if (existing) {
-        const newQty = existing.quantity + quantity;
-        if (product.type === "physical" && product.stock && newQty > product.stock) {
-          toast.error(`Apenas ${product.stock} unidades disponíveis em estoque.`);
-          return prev;
-        }
-        return prev.map((i) =>
-          i.product.id === product.id ? { ...i, quantity: newQty } : i
-        );
-      }
-      if (product.type === "physical" && product.stock && quantity > product.stock) {
-        toast.error(`Apenas ${product.stock} unidades disponíveis em estoque.`);
-        return prev;
-      }
-      return [...prev, { product, quantity }];
-    });
-    toast.success(`"${product.title}" adicionado ao carrinho!`);
-  }, [setItems]);
-
-  const removeItem = useCallback((productId: string) => {
-    setItems((prev) => prev.filter((i) => i.product.id !== productId));
-  }, [setItems]);
-
-  const updateQuantity = useCallback((productId: string, quantity: number) => {
-    if (quantity <= 0) {
-      setItems((prev) => prev.filter((i) => i.product.id !== productId));
+  const loadCart = useCallback(async () => {
+    const token = localStorage.getItem("compia_token");
+    if (!token || !isAuthenticated) {
+      setItems([]);
       return;
     }
-    setItems((prev) =>
-      prev.map((i) => {
-        if (i.product.id === productId) {
-          if (i.product.type === "physical" && i.product.stock && quantity > i.product.stock) {
-            toast.error(`Apenas ${i.product.stock} unidades disponíveis.`);
-            return i;
-          }
-          return { ...i, quantity };
+    try {
+      const data = await fetchCartApi(token);
+      
+      const loadedItems: CartItem[] = data.items.map((backendItem: any) => {
+        const fullProduct = products.find(p => p.id === String(backendItem.product_id));
+        if (fullProduct) {
+            return { product: fullProduct, quantity: backendItem.quantity };
         }
-        return i;
-      })
-    );
-  }, [setItems]);
+        return {
+            product: {
+                id: String(backendItem.product_id),
+                title: backendItem.product_name,
+                price: backendItem.price,
+                author: "Autor Desconhecido",
+                description: "",
+                image: "https://via.placeholder.com/150",
+                type: "physical",
+                category: "sem-categoria",
+                tags: [],
+                rating: 0
+            } as Product,
+            quantity: backendItem.quantity
+        };
+      });
+      setItems(loadedItems);
+    } catch (error) {
+      console.error("Erro ao carregar carrinho:", error);
+    }
+  }, [isAuthenticated, products]);
 
-  const clearCart = useCallback(() => setItems(() => []), [setItems]);
+  useEffect(() => {
+    loadCart();
+  }, [loadCart]);
+
+  const addItem = async (product: Product, quantity = 1) => {
+    const token = localStorage.getItem("compia_token");
+    if (!token) {
+        toast.error("Faça login para adicionar ao carrinho.");
+        return;
+    }
+
+    const existingItem = items.find(i => i.product.id === product.id);
+    const currentQty = existingItem ? existingItem.quantity : 0;
+    
+    if (product.type === "physical") {
+        const maxStock = product.stock ?? 0;
+        if (currentQty + quantity > maxStock) {
+            toast.error(`Apenas ${maxStock} unidades disponíveis em estoque.`);
+            return;
+        }
+    }
+
+    try {
+        await addToCartApi(product.id, quantity, token);
+        toast.success(`"${product.title}" adicionado ao carrinho!`);
+        loadCart();
+    } catch(e: any) {
+        toast.error(e.message || "Erro ao adicionar produto.");
+    }
+  };
+
+  const removeItem = async (productId: string) => {
+    const token = localStorage.getItem("compia_token");
+    if (!token) return;
+    try {
+        await removeFromCartApi(productId, token);
+        loadCart();
+    } catch(e) {
+        toast.error("Erro ao remover produto.");
+    }
+  };
+
+  const updateQuantity = async (productId: string, quantity: number) => {
+    const token = localStorage.getItem("compia_token");
+    if (!token) return;
+
+    const item = items.find(i => i.product.id === productId);
+    if (item && item.product.type === "physical") {
+        const maxStock = item.product.stock ?? 0;
+        if (quantity > maxStock) {
+            toast.error(`Apenas ${maxStock} unidades disponíveis em estoque.`);
+            return;
+        }
+    }
+
+    try {
+        if (quantity <= 0) {
+            await removeFromCartApi(productId, token);
+        } else {
+            await updateCartItemApi(productId, quantity, token);
+        }
+        loadCart();
+    } catch(e: any) {
+        toast.error(e.message || "Erro ao atualizar quantidade.");
+    }
+  };
+
+  const clearCart = async () => {
+     const token = localStorage.getItem("compia_token");
+     if (!token) return;
+     try {
+        await Promise.all(items.map(i => removeFromCartApi(i.product.id, token)));
+        loadCart();
+     } catch(e) {
+        console.error(e);
+     }
+  };
 
   const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
   const totalPrice = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   return (
-    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, clearCart, totalItems, totalPrice }}>
+    <CartContext.Provider value={{ items, addItem, removeItem, updateQuantity, clearCart, refreshCart: loadCart, totalItems, totalPrice }}>
       {children}
     </CartContext.Provider>
   );

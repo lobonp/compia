@@ -16,7 +16,7 @@ const Login = () => {
   const { login, register } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
 
@@ -24,11 +24,11 @@ const Login = () => {
       if (!name.trim()) { setError("Informe seu nome."); return; }
       if (!email.trim()) { setError("Informe seu e-mail."); return; }
       if (password.length < 4) { setError("A senha deve ter pelo menos 4 caracteres."); return; }
-      const result = register(name, email, password);
+      const result = await register(name, email, password);
       if (!result.success) { setError(result.error || "Erro ao cadastrar."); return; }
     } else {
       if (!email.trim() || !password.trim()) { setError("Preencha todos os campos."); return; }
-      const result = login(email, password);
+      const result = await login(email, password);
       if (!result.success) { setError(result.error || "Erro ao entrar."); return; }
     }
     navigate("/");
