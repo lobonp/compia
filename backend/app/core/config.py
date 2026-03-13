@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     EMAIL_USER: str
     EMAIL_PASSWORD: str
 
+    API_BASE: str
+    AUTH_BASE: str
+    CART_BASE: str
+    ORDER_BASE: str
+    SHIPPING_BASE: str
+
     class Config:
         env_file = ".env"
 
