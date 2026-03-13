@@ -5,11 +5,10 @@ import { Button } from "@/components/ui/button";
 import { Layout } from "@/components/layout/Layout";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { useOrders } from "@/contexts/OrderContext";
 import { useProducts } from "@/contexts/ProductContext";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { checkoutCartApi } from "@/lib/api";
+import { checkoutOrderApi } from "@/lib/api";
 
 type PaymentMethod = "card" | "pix";
 type DeliveryMethod = "shipping" | "pickup";
@@ -17,7 +16,6 @@ type DeliveryMethod = "shipping" | "pickup";
 const Checkout = () => {
   const { items, totalPrice, refreshCart } = useCart();
   const { user, isAuthenticated } = useAuth();
-  const { addOrder } = useOrders();
   const { refreshProducts } = useProducts();
   const navigate = useNavigate();
   
@@ -25,7 +23,6 @@ const Checkout = () => {
   const [delivery, setDelivery] = useState<DeliveryMethod>("shipping");
   const [isLoading, setIsLoading] = useState(false);
 
-  // Require login
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" state={{ from: "/checkout" }} replace />;
   }
@@ -57,20 +54,8 @@ const Checkout = () => {
     }
 
     try {
-        // 1. Finaliza a compra no banco de dados e diminui os estoques
-        await checkoutCartApi(token);
-
-        // 2. Salva o pedido localmente na área do cliente (BD de pedidos virá em breve!)
-        addOrder({
-          userEmail: user.email,
-          userName: user.name,
-          items,
-          totalPrice,
-          paymentMethod: payment,
-          deliveryMethod: delivery,
-        });
-
-        // 3. Puxa os novos estados do Banco (Carrinho vazio e Estoque atualizado)
+        await checkoutOrderApi(payment, delivery, token);
+        
         await refreshCart();
         await refreshProducts();
 
@@ -96,7 +81,6 @@ const Checkout = () => {
         </div>
 
         <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-3">
-          {/* Methods */}
           <div className="space-y-8 lg:col-span-2">
             {hasPhysical && (
               <div className="rounded-lg border border-border bg-card p-6">
@@ -176,7 +160,6 @@ const Checkout = () => {
             </div>
           </div>
 
-          {/* Summary */}
           <div className="h-fit rounded-lg border border-border bg-card p-6">
             <h2 className="mb-4 font-heading text-lg font-bold text-card-foreground">Resumo</h2>
             <div className="space-y-3">
