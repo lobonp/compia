@@ -4,6 +4,7 @@ import { Product, Category } from "./types";
 const API_BASE = "http://localhost:8000/products";
 const AUTH_BASE = "http://localhost:8000/auth";
 const CART_BASE = "http://localhost:8000/cart";
+const ORDER_BASE = "http://localhost:8000/orders";
 
 export async function loginUser(email: string, password: string) {
   const formData = new URLSearchParams();
@@ -119,7 +120,6 @@ export async function searchProducts(query: string): Promise<Product[]> {
   );
 }
 
-// Rotas do Carrinho
 export async function fetchCartApi(token: string) {
   const response = await fetch(`${CART_BASE}`, {
     headers: { "Authorization": `Bearer ${token}` }
@@ -165,14 +165,43 @@ export async function removeFromCartApi(productId: string, token: string) {
   return response.json();
 }
 
-export async function checkoutCartApi(token: string) {
-  const response = await fetch(`${CART_BASE}/checkout`, {
+export async function checkoutOrderApi(paymentMethod: string, deliveryMethod: string, token: string) {
+  const response = await fetch(`${ORDER_BASE}/checkout`, {
     method: "POST",
-    headers: { "Authorization": `Bearer ${token}` }
+    headers: { 
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${token}` 
+    },
+    body: JSON.stringify({ payment_method: paymentMethod, delivery_method: deliveryMethod })
   });
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(errorData.detail || "Erro ao finalizar compra");
   }
+  return response.json();
+}
+
+export async function fetchMyOrdersApi(token: string) {
+  const response = await fetch(`${ORDER_BASE}/my-orders`, {
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!response.ok) throw new Error("Erro ao buscar pedidos");
+  return response.json();
+}
+
+export async function fetchAllOrdersApi(token: string) {
+  const response = await fetch(`${ORDER_BASE}/all`, {
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!response.ok) throw new Error("Erro ao buscar todos os pedidos");
+  return response.json();
+}
+
+export async function updateOrderStatusApi(orderId: string, status: string, token: string) {
+  const response = await fetch(`${ORDER_BASE}/${orderId}/status?status=${status}`, {
+    method: "PUT",
+    headers: { "Authorization": `Bearer ${token}` }
+  });
+  if (!response.ok) throw new Error("Erro ao atualizar status");
   return response.json();
 }

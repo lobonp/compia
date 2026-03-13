@@ -153,7 +153,13 @@ export function ProductForm({ open, onOpenChange, product, onSave }: ProductForm
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
               <Label htmlFor="type">Tipo *</Label>
-              <Select value={form.type} onValueChange={(v) => set("type", v as ProductType)}>
+              <Select value={form.type} onValueChange={(v) => {
+                setForm(f => ({
+                  ...f,
+                  type: v as ProductType,
+                  stock: v === "ebook" ? undefined : f.stock
+                }));
+              }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="physical">Livro Físico</SelectItem>
@@ -181,7 +187,8 @@ export function ProductForm({ open, onOpenChange, product, onSave }: ProductForm
                 min={0}
                 value={form.stock ?? ""}
                 onChange={(e) => set("stock", e.target.value ? Number(e.target.value) : undefined)}
-                placeholder={form.type !== "physical" ? "N/A" : "0"}
+                placeholder={form.type === "ebook" ? "N/A" : "0"}
+                disabled={form.type === "ebook"}
               />
             </div>
           </div>

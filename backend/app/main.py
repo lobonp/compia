@@ -1,12 +1,12 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-import app.models
+import app.models.order
 from app.core.database import engine, Base
 from app.routers.auth_router import router as auth_router
 from app.routers.product_router import router as product_router
 from app.routers.cart_router import router as cart_router
-from app.core.security import get_current_user
+from app.routers.order_router import router as order_router
 
 app = FastAPI()
 
@@ -24,6 +24,7 @@ def main():
     app.include_router(auth_router)
     app.include_router(product_router)
     app.include_router(cart_router)
+    app.include_router(order_router)
 
     @app.get("/")
     def root():
