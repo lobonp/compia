@@ -38,7 +38,7 @@ const statusLabels: Record<string, string> = {
 const Admin = () => {
   const { user, isAdmin, isAuthenticated } = useAuth();
   const { products, addProduct, updateProduct, deleteProduct } = useProducts();
-  const { orders, updateOrderStatus } = useOrders();
+  const { allOrders, updateOrderStatus } = useOrders(); // Atualizado para puxar todos os pedidos
   const [formOpen, setFormOpen] = useState(false);
   const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -98,7 +98,7 @@ const Admin = () => {
             </TabsTrigger>
             <TabsTrigger value="orders" className="gap-2 text-secondary data-[state=active]:text-primary">
               <Package className="h-4 w-4" />
-              Pedidos {orders.length > 0 && <Badge variant="secondary" className="ml-1 text-xs">{orders.length}</Badge>}
+              Pedidos {allOrders?.length > 0 && <Badge variant="secondary" className="ml-1 text-xs">{allOrders.length}</Badge>}
             </TabsTrigger>
           </TabsList>
 
@@ -200,14 +200,14 @@ const Admin = () => {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {orders.length === 0 ? (
+                  {(!allOrders || allOrders.length === 0) ? (
                     <TableRow>
                       <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
                         Nenhum pedido realizado ainda.
                       </TableCell>
                     </TableRow>
                   ) : (
-                    orders.map((order) => (
+                    allOrders.map((order) => (
                       <TableRow key={order.id}>
                         <TableCell className="font-mono text-xs">{order.id}</TableCell>
                         <TableCell>

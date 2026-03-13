@@ -18,11 +18,12 @@ const Checkout = () => {
   const { user, isAuthenticated } = useAuth();
   const { refreshProducts } = useProducts();
   const navigate = useNavigate();
-  
+
   const [payment, setPayment] = useState<PaymentMethod>("card");
   const [delivery, setDelivery] = useState<DeliveryMethod>("shipping");
   const [isLoading, setIsLoading] = useState(false);
 
+  // Require login
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" state={{ from: "/checkout" }} replace />;
   }
@@ -34,9 +35,7 @@ const Checkout = () => {
       <Layout>
         <div className="container py-20 text-center">
           <h1 className="text-2xl font-bold text-foreground">Nenhum item no carrinho</h1>
-          <Link to="/catalogo" className="mt-4 inline-block text-secondary hover:underline">
-            Voltar ao catálogo
-          </Link>
+          <Link to="/catalogo" className="mt-4 inline-block text-secondary hover:underline">Ir ao catálogo</Link>
         </div>
       </Layout>
     );
@@ -54,12 +53,14 @@ const Checkout = () => {
     }
 
     try {
+        // Chama a API do backend para finalizar a compra, abater estoque e registrar o pedido
         await checkoutOrderApi(payment, delivery, token);
-        
+
+        // Atualiza o estado global puxando do banco de dados atualizado
         await refreshCart();
         await refreshProducts();
 
-        toast.success("Pedido confirmado com sucesso!");
+        toast.success("Pedido realizado com sucesso!");
         navigate("/minha-conta");
     } catch (error: any) {
         toast.error(error.message || "Erro ao processar pedido. Verifique o estoque.");
@@ -74,85 +75,89 @@ const Checkout = () => {
         <Link to="/carrinho" className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-4 w-4" /> Voltar ao carrinho
         </Link>
-
-        <div className="mb-8">
-          <h1 className="font-heading text-3xl font-bold text-foreground">Finalizar Compra</h1>
-          <p className="text-muted-foreground">Escolha a forma de entrega e pagamento.</p>
-        </div>
+        <h1 className="mb-6 font-heading text-2xl font-bold text-foreground">Finalizar Compra</h1>
 
         <form onSubmit={handleSubmit} className="grid gap-8 lg:grid-cols-3">
-          <div className="space-y-8 lg:col-span-2">
+          <div className="space-y-6 lg:col-span-2">
+            {/* Delivery */}
             {hasPhysical && (
               <div className="rounded-lg border border-border bg-card p-6">
-                <h2 className="mb-4 flex items-center gap-2 font-heading text-xl font-bold">
-                  <Truck className="h-5 w-5 text-terracotta" /> Entrega
-                </h2>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <h2 className="mb-4 font-heading text-lg font-semibold">Entrega</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
+                    className={`flex items-center gap-3 rounded-lg border-2 p-4 text-left transition-colors ${delivery === "shipping" ? "border-secondary bg-secondary/5" : "border-border"}`}
                     onClick={() => setDelivery("shipping")}
-                    className={`flex flex-col items-center justify-center rounded-xl border-2 p-4 transition-colors ${
-                      delivery === "shipping"
-                        ? "border-terracotta bg-terracotta/5"
-                        : "border-border hover:border-terracotta/50"
-                    }`}
                   >
-                    <Truck className="mb-2 h-6 w-6" />
-                    <span className="font-bold">Correios / Transportadora</span>
-                    <span className="text-xs text-muted-foreground">Receba em casa</span>
+                    <Truck className="h-5 w-5 text-secondary" />
+                    <div>
+                      <p className="text-sm font-medium">Envio pelos Correios</p>
+                      <p className="text-xs text-muted-foreground">Calcular prazo e valor</p>
+                    </div>
                   </button>
                   <button
                     type="button"
+                    className={`flex items-center gap-3 rounded-lg border-2 p-4 text-left transition-colors ${delivery === "pickup" ? "border-secondary bg-secondary/5" : "border-border"}`}
                     onClick={() => setDelivery("pickup")}
-                    className={`flex flex-col items-center justify-center rounded-xl border-2 p-4 transition-colors ${
-                      delivery === "pickup"
-                        ? "border-terracotta bg-terracotta/5"
-                        : "border-border hover:border-terracotta/50"
-                    }`}
                   >
-                    <MapPin className="mb-2 h-6 w-6" />
-                    <span className="font-bold">Retirada no Local</span>
-                    <span className="text-xs text-muted-foreground">Grátis</span>
+                    <MapPin className="h-5 w-5 text-secondary" />
+                    <div>
+                      <p className="text-sm font-medium">Retirada no Local</p>
+                      <p className="text-xs text-muted-foreground">Sem custo de frete</p>
+                    </div>
                   </button>
                 </div>
+
+                {delivery === "shipping" && (
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <input placeholder="CEP" className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                    <Button type="button" variant="outline">Calcular Frete</Button>
+                  </div>
+                )}
               </div>
             )}
 
+            {/* Payment */}
             <div className="rounded-lg border border-border bg-card p-6">
-              <h2 className="mb-4 flex items-center gap-2 font-heading text-xl font-bold">
-                <CreditCard className="h-5 w-5 text-terracotta" /> Pagamento
-              </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <h2 className="mb-4 font-heading text-lg font-semibold">Pagamento</h2>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
+                  className={`flex items-center gap-3 rounded-lg border-2 p-4 text-left transition-colors ${payment === "card" ? "border-secondary bg-secondary/5" : "border-border"}`}
                   onClick={() => setPayment("card")}
-                  className={`flex flex-col items-center justify-center rounded-xl border-2 p-4 transition-colors ${
-                    payment === "card"
-                      ? "border-terracotta bg-terracotta/5"
-                      : "border-border hover:border-terracotta/50"
-                  }`}
                 >
-                  <CreditCard className="mb-2 h-6 w-6" />
-                  <span className="font-bold">Cartão de Crédito</span>
-                  <span className="text-xs text-muted-foreground">Até 12x sem juros</span>
+                  <CreditCard className="h-5 w-5 text-secondary" />
+                  <div>
+                    <p className="text-sm font-medium">Cartão de Crédito</p>
+                    <p className="text-xs text-muted-foreground">Visa, MasterCard, Elo</p>
+                  </div>
                 </button>
                 <button
                   type="button"
+                  className={`flex items-center gap-3 rounded-lg border-2 p-4 text-left transition-colors ${payment === "pix" ? "border-secondary bg-secondary/5" : "border-border"}`}
                   onClick={() => setPayment("pix")}
-                  className={`flex flex-col items-center justify-center rounded-xl border-2 p-4 transition-colors ${
-                    payment === "pix"
-                      ? "border-terracotta bg-terracotta/5"
-                      : "border-border hover:border-terracotta/50"
-                  }`}
                 >
-                  <QrCode className="mb-2 h-6 w-6" />
-                  <span className="font-bold">PIX</span>
-                  <span className="text-xs text-muted-foreground">Aprovação imediata</span>
+                  <QrCode className="h-5 w-5 text-secondary" />
+                  <div>
+                    <p className="text-sm font-medium">PIX</p>
+                    <p className="text-xs text-muted-foreground">QR Code ou chave aleatória</p>
+                  </div>
                 </button>
               </div>
 
+              {payment === "card" && (
+                <div className="mt-4 space-y-3">
+                  <input placeholder="Número do cartão" className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                  <div className="grid grid-cols-2 gap-3">
+                    <input placeholder="Validade (MM/AA)" className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                    <input placeholder="CVV" className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                  </div>
+                  <input placeholder="Nome no cartão" className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                </div>
+              )}
+
               {payment === "pix" && (
-                <div className="mt-6 flex flex-col items-center justify-center rounded-lg bg-muted/50 p-6">
+                <div className="mt-4 flex flex-col items-center rounded-lg border border-border bg-muted/50 p-6">
                   <QrCode className="mb-3 h-32 w-32 text-secondary" />
                   <p className="text-sm text-muted-foreground">O QR Code será gerado após a confirmação do pedido</p>
                 </div>
@@ -160,6 +165,7 @@ const Checkout = () => {
             </div>
           </div>
 
+          {/* Summary */}
           <div className="h-fit rounded-lg border border-border bg-card p-6">
             <h2 className="mb-4 font-heading text-lg font-bold text-card-foreground">Resumo</h2>
             <div className="space-y-3">
