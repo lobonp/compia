@@ -18,6 +18,8 @@ export function ProductCard({ product }: { product: Product }) {
     ? Math.round(((product.oldPrice - product.price) / product.oldPrice) * 100)
     : null;
 
+  const isOutOfStock = product.type === "physical" && (product.stock === null || product.stock === 0);
+
   return (
     <div className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-all duration-300 hover:-translate-y-1 hover:shadow-elevated">
       <Link to={`/produto/${product.id}`} className="relative aspect-[4/5] overflow-hidden bg-muted">
@@ -31,6 +33,13 @@ export function ProductCard({ product }: { product: Product }) {
           <Badge className="absolute left-3 top-3 bg-terracotta text-terracotta-foreground text-xs font-bold">
             -{discount}%
           </Badge>
+        )}
+        {isOutOfStock && (
+          <div className="absolute inset-0 flex items-center justify-center bg-background/60 backdrop-blur-sm">
+            <Badge variant="destructive" className="text-sm px-3 py-1 uppercase tracking-widest">
+              Esgotado
+            </Badge>
+          </div>
         )}
       </Link>
 
@@ -59,13 +68,20 @@ export function ProductCard({ product }: { product: Product }) {
               R$ {product.price.toFixed(2).replace(".", ",")}
             </span>
           </div>
-          <Button
-            size="icon"
-            onClick={() => addItem(product)}
-            className="h-9 w-9 rounded-lg bg-terracotta text-terracotta-foreground hover:bg-terracotta/90"
-          >
-            <ShoppingCart className="h-4 w-4" />
-          </Button>
+          
+          {isOutOfStock ? (
+              <Button disabled size="icon" className="h-9 w-9 rounded-lg bg-muted text-muted-foreground">
+                <ShoppingCart className="h-4 w-4" />
+              </Button>
+          ) : (
+              <Button
+                size="icon"
+                onClick={() => addItem(product)}
+                className="h-9 w-9 rounded-lg bg-terracotta text-terracotta-foreground hover:bg-terracotta/90"
+              >
+                <ShoppingCart className="h-4 w-4" />
+              </Button>
+          )}
         </div>
       </div>
     </div>
