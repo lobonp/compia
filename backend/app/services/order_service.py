@@ -1,3 +1,4 @@
+import logging
 from sqlalchemy.orm import Session
 from fastapi import HTTPException
 
@@ -9,10 +10,16 @@ from app.models.user import User
 from app.schemas.order import OrderCreate
 from app.utils.email_sender import send_email
 
+logger = logging.getLogger("app")
+
 class OrderService:
 
     @staticmethod
     def checkout(db: Session, user_id: int, data: OrderCreate):
+        user = db.query(User).filter(User.id == user_id).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="Usuário não encontrado")
+
         cart = db.query(Cart).filter(Cart.user_id == user_id).first()
         if not cart:
             raise HTTPException(status_code=400, detail="Carrinho vazio")
@@ -23,6 +30,7 @@ class OrderService:
 
         total_price = 0
         needs_shipping = False
+        purchased_items = [] # Lista para guardar os dados para o e-mail
 
         for item in items:
             product = db.query(Product).filter(Product.id == item.product_id).first()
@@ -38,7 +46,13 @@ class OrderService:
                         status_code=400,
                         detail=f"Estoque insuficiente para o produto '{product.name}'."
                     )
+            
             total_price += product.price * item.quantity
+            purchased_items.append({
+                "name": product.name,
+                "quantity": item.quantity,
+                "price": product.price
+            })
 
         # Se for só e-book, o status já é "Entregue". Se tiver livro físico/kit, "Confirmado".
         initial_status = "confirmed" if needs_shipping else "delivered"
@@ -70,11 +84,48 @@ class OrderService:
 
         db.commit()
 
-        #send_email(
-        #    to=user.email,
-        #    subject="Order created",
-        #    body="Your order was successfully created."
-        #) usa isso aqui pra mandar email, mas tem que pegar o email do sujeito
+        # Montagem do E-mail Formatado
+        try:
+            # 1. Título do E-mail
+            extra_items = len(purchased_items) - 1
+            if len(purchased_items) > 0:
+                main_product = purchased_items[0]["name"]
+                if extra_items > 0:
+                    item_word = "item" if extra_items == 1 else "itens"
+                    email_subject = f"COMPIA - Pedido confirmado: {main_product} (+ {extra_items} {item_word})"
+                else:
+                    email_subject = f"COMPIA - Pedido confirmado: {main_product}"
+            else:
+                email_subject = f"COMPIA - Pedido confirmado"
+
+            # 2. Status Traduzido
+            status_pt = "Entregue" if order.status == "delivered" else "Confirmado"
+            
+            # 3. Lista de Produtos
+            items_list_str = "\n".join([
+                f"- {i['quantity']}x {i['name']} (R$ {i['price'] * i['quantity']:.2f})" 
+                for i in purchased_items
+            ])
+            
+            # 4. Corpo do E-mail
+            email_body = (
+                f"Olá, {user.name}!\n\n"
+                f"Seu pedido foi processado com sucesso.\n\n"
+                f"Resumo da Compra:\n"
+                f"{items_list_str}\n\n"
+                f"Valor total: R$ {order.total_price:.2f}\n"
+                f"Status: {status_pt}\n\n"
+                f"Obrigado por comprar conosco!"
+            )
+
+            send_email(
+                to=user.email,
+                subject=email_subject,
+                body=email_body
+            )
+            logger.info(f"Email sent successfully for order #{order.id} to {user.email}")
+        except Exception as e:
+            logger.error(f"Failed to send email for order #{order.id} to {user.email}: {e}")
 
         return order
 
