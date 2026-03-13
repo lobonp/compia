@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 import app.models
 from app.core.database import engine, Base
@@ -9,6 +10,13 @@ from app.core.security import get_current_user
 
 app = FastAPI()
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:8080"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 def main():
     Base.metadata.create_all(bind=engine)
@@ -20,6 +28,5 @@ def main():
     @app.get("/")
     def root():
         return {"status": "ok"}
-    
 
 main()
