@@ -60,10 +60,16 @@ const ClientArea = () => {
               <div className="space-y-6">
                 {orders.map((order) => {
                   const st = statusLabels[order.status] || statusLabels.pending;
+                  
+                  const extraItems = order.items.length - 1;
+                  const orderTitle = order.items.length > 0 
+                    ? `${order.items[0].product.title} ${extraItems > 0 ? `(+ ${extraItems} ${extraItems === 1 ? 'item' : 'itens'})` : ""}`
+                    : `Pedido #${order.id}`;
+
                   return (
                     <div key={order.id} className="rounded-lg border border-border bg-muted/30 p-4">
                       <div className="mb-3 flex items-center justify-between">
-                        <span className="font-heading font-bold">Pedido #{order.id}</span>
+                        <span className="font-heading font-bold">{orderTitle}</span>
                         <Badge variant={st.variant as any}>{st.label}</Badge>
                       </div>
                       <div className="space-y-1 text-sm">
