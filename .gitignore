@@ -30,3 +30,6 @@ build/
 
 # db related
 *.db
+
+# logs
+*.log

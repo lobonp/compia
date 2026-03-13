@@ -7,6 +7,7 @@ from app.models.product import Product
 from app.models.order import Order, OrderItem
 from app.models.user import User
 from app.schemas.order import OrderCreate
+from app.utils.email_sender import send_email
 
 class OrderService:
 
@@ -68,6 +69,13 @@ class OrderService:
             db.delete(item)
 
         db.commit()
+
+        #send_email(
+        #    to=user.email,
+        #    subject="Order created",
+        #    body="Your order was successfully created."
+        #) usa isso aqui pra mandar email, mas tem que pegar o email do sujeito
+
         return order
 
     @staticmethod

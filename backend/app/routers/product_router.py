@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from typing import List
+import logging
 
 from app.schemas.product import ProductCreate, ProductResponse
 from app.services.product_service import ProductService
@@ -8,6 +9,8 @@ from app.core.database import get_db
 from app.core.security import require_roles
 
 router = APIRouter(prefix="/products")
+logger = logging.getLogger("app")
+
 
 @router.post("/")
 def create_product(
@@ -15,6 +18,7 @@ def create_product(
     user: int = Depends(require_roles(["admin", "editor"])),
     db: Session = Depends(get_db)
 ):
+    logger.info(f"Product Created -> {product.name}")
     return ProductService.create_product(db, product)
 
 @router.get("/", response_model=List[ProductResponse])
