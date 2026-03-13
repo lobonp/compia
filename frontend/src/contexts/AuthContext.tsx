@@ -1,6 +1,7 @@
-import { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, ReactNode, useEffect } from "react";
+import { loginUser, registerUser } from "@/lib/api";
 
-export type UserRole = "admin" | "client";
+export type UserRole = "admin" | "editor" | "customer";
 
 export interface User {
   email: string;
@@ -10,48 +11,67 @@ export interface User {
 
 interface AuthContextType {
   user: User | null;
-  login: (email: string, password: string) => { success: boolean; error?: string };
-  register: (name: string, email: string, password: string) => { success: boolean; error?: string };
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  register: (name: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   isAdmin: boolean;
   isAuthenticated: boolean;
 }
 
-const USERS_DB: Record<string, { password: string; name: string; role: UserRole }> = {
-  "admin@email.com": { password: "admin", name: "Administrador", role: "admin" },
-  "cliente@email.com": { password: "cliente", name: "Cliente", role: "client" },
-};
-
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
-  const [registeredUsers, setRegisteredUsers] = useState<Record<string, { password: string; name: string; role: UserRole }>>({});
 
-  const allUsers = { ...USERS_DB, ...registeredUsers };
+  useEffect(() => {
+    const token = localStorage.getItem("compia_token");
+    if (token) {
+      try {
+        const payload = JSON.parse(atob(token.split('.')[1]));
+        setUser({
+          email: "usuario@autenticado.com",
+          name: "Usuário",
+          role: payload.role as UserRole
+        });
+      } catch (e) {
+        localStorage.removeItem("compia_token");
+      }
+    }
+  }, []);
 
-  const login = useCallback((email: string, password: string) => {
-    const normalizedEmail = email.toLowerCase().trim();
-    const found = { ...USERS_DB, ...registeredUsers }[normalizedEmail];
-    if (!found) return { success: false, error: "E-mail não encontrado." };
-    if (found.password !== password) return { success: false, error: "Senha incorreta." };
-    setUser({ email: normalizedEmail, name: found.name, role: found.role });
-    return { success: true };
-  }, [registeredUsers]);
+  const login = async (email: string, password: string) => {
+    try {
+      const data = await loginUser(email, password);
+      const token = data.access_token;
+      
+      localStorage.setItem("compia_token", token);
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      
+      setUser({ 
+        email: email, 
+        name: "Usuário",
+        role: payload.role as UserRole
+      });
+      
+      return { success: true };
+    } catch (error: any) {
+      return { success: false, error: error.message };
+    }
+  };
 
-  const register = useCallback((name: string, email: string, password: string) => {
-    const normalizedEmail = email.toLowerCase().trim();
-    const all = { ...USERS_DB, ...registeredUsers };
-    if (all[normalizedEmail]) return { success: false, error: "E-mail já cadastrado." };
-    setRegisteredUsers((prev) => ({
-      ...prev,
-      [normalizedEmail]: { password, name, role: "client" },
-    }));
-    setUser({ email: normalizedEmail, name, role: "client" });
-    return { success: true };
-  }, [registeredUsers]);
+  const register = async (name: string, email: string, password: string) => {
+    try {
+      await registerUser(name, email, password);
+      return await login(email, password);
+    } catch (error: any) {
+      return { success: false, error: error.message };
+    }
+  };
 
-  const logout = useCallback(() => setUser(null), []);
+  const logout = useCallback(() => {
+    localStorage.removeItem("compia_token");
+    setUser(null);
+  }, []);
 
   return (
     <AuthContext.Provider
@@ -60,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         logout,
-        isAdmin: user?.role === "admin",
+        isAdmin: user?.role === "admin" || user?.role === "editor",
         isAuthenticated: !!user,
       }}
     >
