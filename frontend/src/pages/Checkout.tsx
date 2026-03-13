@@ -9,7 +9,8 @@ import { useProducts } from "@/contexts/ProductContext";
 import { useOrders } from "@/contexts/OrderContext";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { checkoutOrderApi } from "@/lib/api";
+import { checkoutOrderApi, quoteShippingApi } from "@/lib/api";
+import { ShippingOption, ShippingProduct } from "@/lib/types";
 
 type PaymentMethod = "card" | "pix";
 type DeliveryMethod = "shipping" | "pickup";
@@ -24,12 +25,21 @@ const Checkout = () => {
   const [payment, setPayment] = useState<PaymentMethod>("card");
   const [delivery, setDelivery] = useState<DeliveryMethod>("shipping");
   const [isLoading, setIsLoading] = useState(false);
+  const [cep, setCep] = useState("");
+  const [shippingOptions, setShippingOptions] = useState<ShippingOption[]>([]);
+  const [shippingError, setShippingError] = useState<string | null>(null);
+  const [isShippingLoading, setIsShippingLoading] = useState(false);
+  const [selectedShippingId, setSelectedShippingId] = useState<string | null>(null);
 
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" state={{ from: "/checkout" }} replace />;
   }
 
   const hasPhysical = items.some((i) => i.product.type === "physical");
+  const physicalItems = items.filter((i) => i.product.type === "physical");
+  const selectedShipping = shippingOptions.find((o, i) => String(o.id ?? i) === selectedShippingId);
+  const shippingCost = Number(selectedShipping?.custom_price || selectedShipping?.price || 0);
+  const totalWithShipping = totalPrice + (delivery === "shipping" && hasPhysical ? shippingCost : 0);
 
   if (items.length === 0) {
     return (
@@ -68,6 +78,42 @@ const Checkout = () => {
         toast.error(error.message || "Erro ao processar pedido. Verifique o estoque.");
     } finally {
         setIsLoading(false);
+    }
+  };
+
+  const buildShippingProducts = (): ShippingProduct[] => {
+    return physicalItems.map((item) => ({
+      id: String(item.product.id),
+      width: 11,
+      height: 2,
+      length: 16,
+      weight: 0.5,
+      insurance_value: item.product.price,
+      quantity: item.quantity,
+    }));
+  };
+
+  const handleCalculateShipping = async () => {
+    if (!cep) {
+      toast.error("Informe o CEP de destino");
+      return;
+    }
+    if (physicalItems.length === 0) return;
+
+    setIsShippingLoading(true);
+    setShippingError(null);
+
+    try {
+      const response = await quoteShippingApi(cep, buildShippingProducts());
+      setShippingOptions(response.data || []);
+      setSelectedShippingId(null);
+      if (!response.data || response.data.length === 0) {
+        setShippingError("Nenhuma opcao de frete encontrada");
+      }
+    } catch (error: any) {
+      setShippingError(error.message || "Erro ao calcular frete");
+    } finally {
+      setIsShippingLoading(false);
     }
   };
 
@@ -112,8 +158,51 @@ const Checkout = () => {
 
                 {delivery === "shipping" && (
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <input placeholder="CEP" className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
-                    <Button type="button" variant="outline">Calcular Frete</Button>
+                    <input
+                      value={cep}
+                      onChange={(e) => setCep(e.target.value)}
+                      placeholder="CEP"
+                      className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    />
+                    <Button type="button" variant="outline" onClick={handleCalculateShipping} disabled={isShippingLoading}>
+                      {isShippingLoading ? "Calculando..." : "Calcular Frete"}
+                    </Button>
+                  </div>
+                )}
+
+                {delivery === "shipping" && shippingError && (
+                  <p className="mt-3 text-sm text-destructive">{shippingError}</p>
+                )}
+
+                {delivery === "shipping" && shippingOptions.length > 0 && (
+                  <div className="mt-4 space-y-2 rounded-lg border border-border bg-muted/30 p-4">
+                    <p className="text-sm font-medium">Opções de frete</p>
+                    {shippingOptions.map((option, index) => {
+                      const optionId = String(option.id ?? index);
+                      const optionPrice = option.custom_price || option.price;
+                      const optionDelivery = option.custom_delivery_time || option.delivery_time;
+                      return (
+                      <label key={optionId} className="flex items-center justify-between gap-3 text-sm">
+                        <input
+                          type="radio"
+                          name="shipping-option"
+                          value={optionId}
+                          checked={selectedShippingId === optionId}
+                          onChange={() => setSelectedShippingId(optionId)}
+                        />
+                        <span className="text-muted-foreground">
+                          {option.company?.name || "Transportadora"} - {option.name || "Servico"}
+                        </span>
+                        <span>
+                          {optionPrice
+                            ? `R$ ${String(optionPrice).replace(".", ",")}`
+                            : "-"}
+                          {optionDelivery
+                            ? ` / ${optionDelivery} dias`
+                            : ""}
+                        </span>
+                      </label>
+                    )})}
                   </div>
                 )}
               </div>
@@ -181,11 +270,22 @@ const Checkout = () => {
               ))}
             </div>
             <Separator className="my-4" />
+            {delivery === "shipping" && hasPhysical && (
+              <div className="mb-2 flex justify-between text-sm text-muted-foreground">
+                <span>Frete</span>
+                <span>R$ {shippingCost.toFixed(2).replace(".", ",")}</span>
+              </div>
+            )}
             <div className="mb-6 flex justify-between font-heading text-lg font-bold">
               <span>Total</span>
-              <span>R$ {totalPrice.toFixed(2).replace(".", ",")}</span>
+              <span>R$ {totalWithShipping.toFixed(2).replace(".", ",")}</span>
             </div>
-            <Button type="submit" disabled={isLoading} size="lg" className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90">
+            <Button
+              type="submit"
+              disabled={isLoading || (delivery === "shipping" && hasPhysical && !selectedShippingId)}
+              size="lg"
+              className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90"
+            >
               {isLoading ? "Processando..." : "Confirmar Pedido"}
             </Button>
           </div>

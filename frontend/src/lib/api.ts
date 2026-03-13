@@ -1,10 +1,11 @@
 import { categories } from "./mock-data";
-import { Product, Category } from "./types";
+import { Product, Category, ShippingProduct } from "./types";
 
 const API_BASE = "http://localhost:8000/products";
 const AUTH_BASE = "http://localhost:8000/auth";
 const CART_BASE = "http://localhost:8000/cart";
 const ORDER_BASE = "http://localhost:8000/orders";
+const SHIPPING_BASE = "http://localhost:8000/shipping";
 
 export async function loginUser(email: string, password: string) {
   const formData = new URLSearchParams();
@@ -204,4 +205,78 @@ export async function updateOrderStatusApi(orderId: string, status: string, toke
   });
   if (!response.ok) throw new Error("Erro ao atualizar status");
   return response.json();
+}
+
+export async function quoteShippingApi(toPostalCode: string, products: ShippingProduct[]) {
+  const mockEnabled = import.meta.env.VITE_SHIPPING_MOCK === "true";
+  if (mockEnabled) {
+    return {
+      data: buildMockShippingOptions(toPostalCode, products),
+    };
+  }
+
+  const response = await fetch(`${SHIPPING_BASE}/quote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ to_postal_code: toPostalCode, products }),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || "Erro ao calcular frete");
+  }
+
+  return response.json();
+}
+
+function buildMockShippingOptions(toPostalCode: string, products: ShippingProduct[]) {
+  let totalPrice = 0;
+  let totalWeight = 0;
+
+  for (const product of products) {
+    const qty = product.quantity || 1;
+    totalPrice += (product.insurance_value || 0) * qty;
+    totalWeight += (product.weight || 0) * qty;
+  }
+
+  const regionMultiplier = getRegionMultiplier(toPostalCode);
+  const base = 12.9 * regionMultiplier;
+  const weightFee = Math.max(totalWeight - 0.5, 0) * 6.0;
+  const insuranceFee = totalPrice * 0.01;
+  const pac = Number((base + weightFee + insuranceFee).toFixed(2));
+  const sedex = Number((pac * 1.6).toFixed(2));
+
+  return [
+    {
+      id: 1,
+      name: "PAC",
+      price: pac,
+      delivery_time: 7,
+      company: { name: "Correios" },
+      custom_price: pac,
+      custom_delivery_time: 7,
+      mocked_at: new Date().toISOString(),
+    },
+    {
+      id: 2,
+      name: "SEDEX",
+      price: sedex,
+      delivery_time: 3,
+      company: { name: "Correios" },
+      custom_price: sedex,
+      custom_delivery_time: 3,
+      mocked_at: new Date().toISOString(),
+    },
+  ];
+}
+
+function getRegionMultiplier(postalCode: string) {
+  if (!postalCode) return 1.0;
+  const first = postalCode.trim()[0];
+  if (["0", "1", "2", "3"].includes(first)) return 1.0;
+  if (first === "4") return 1.1;
+  if (first === "5") return 1.15;
+  if (["6", "7"].includes(first)) return 1.2;
+  if (["8", "9"].includes(first)) return 1.3;
+  return 1.0;
 }
