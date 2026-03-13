@@ -18,6 +18,8 @@ class OrderCreate(BaseModel):
 class OrderResponse(BaseModel):
     id: int
     user_id: int
+    user_name: str
+    user_email: str
     total_price: float
     payment_method: str
     delivery_method: str

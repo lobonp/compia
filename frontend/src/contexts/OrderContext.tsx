@@ -25,8 +25,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
         const data = await fetchMyOrdersApi(token);
         const mapped = data.map((o: any) => ({
             id: String(o.id),
-            userEmail: "", 
-            userName: "",
+            userEmail: o.user_email, 
+            userName: o.user_name,
             items: o.items.map((i: any) => ({
                 product: { id: String(i.product_id), title: i.product_name, price: i.price },
                 quantity: i.quantity
@@ -50,8 +50,8 @@ export function OrderProvider({ children }: { children: ReactNode }) {
         const data = await fetchAllOrdersApi(token);
         const mapped = data.map((o: any) => ({
             id: String(o.id),
-            userEmail: `ID do Cliente: ${o.user_id}`,
-            userName: `Cliente #${o.user_id}`,
+            userEmail: o.user_email,
+            userName: o.user_name,
             items: o.items.map((i: any) => ({
                 product: { id: String(i.product_id), title: i.product_name, price: i.price },
                 quantity: i.quantity

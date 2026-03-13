@@ -5,6 +5,7 @@ from app.models.cart import Cart
 from app.models.cart_item import CartItem
 from app.models.product import Product
 from app.models.order import Order, OrderItem
+from app.models.user import User
 from app.schemas.order import OrderCreate
 
 class OrderService:
@@ -66,6 +67,7 @@ class OrderService:
         orders = db.query(Order).filter(Order.user_id == user_id).order_by(Order.created_at.desc()).all()
         result = []
         for o in orders:
+            user = db.query(User).filter(User.id == o.user_id).first()
             items = db.query(OrderItem).filter(OrderItem.order_id == o.id).all()
             order_items_resp = []
             for i in items:
@@ -80,6 +82,8 @@ class OrderService:
             result.append({
                 "id": o.id,
                 "user_id": o.user_id,
+                "user_name": user.name if user else "Desconhecido",
+                "user_email": user.email if user else "desconhecido@email.com",
                 "total_price": o.total_price,
                 "payment_method": o.payment_method,
                 "delivery_method": o.delivery_method,
@@ -94,6 +98,7 @@ class OrderService:
         orders = db.query(Order).order_by(Order.created_at.desc()).all()
         result = []
         for o in orders:
+            user = db.query(User).filter(User.id == o.user_id).first()
             items = db.query(OrderItem).filter(OrderItem.order_id == o.id).all()
             order_items_resp = []
             for i in items:
@@ -108,6 +113,8 @@ class OrderService:
             result.append({
                 "id": o.id,
                 "user_id": o.user_id,
+                "user_name": user.name if user else "Desconhecido",
+                "user_email": user.email if user else "desconhecido@email.com",
                 "total_price": o.total_price,
                 "payment_method": o.payment_method,
                 "delivery_method": o.delivery_method,

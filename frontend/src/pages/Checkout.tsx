@@ -6,6 +6,7 @@ import { Layout } from "@/components/layout/Layout";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useProducts } from "@/contexts/ProductContext";
+import { useOrders } from "@/contexts/OrderContext";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { checkoutOrderApi } from "@/lib/api";
@@ -15,15 +16,15 @@ type DeliveryMethod = "shipping" | "pickup";
 
 const Checkout = () => {
   const { items, totalPrice, refreshCart } = useCart();
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, isAdmin } = useAuth();
   const { refreshProducts } = useProducts();
+  const { loadMyOrders, loadAllOrders } = useOrders();
   const navigate = useNavigate();
 
   const [payment, setPayment] = useState<PaymentMethod>("card");
   const [delivery, setDelivery] = useState<DeliveryMethod>("shipping");
   const [isLoading, setIsLoading] = useState(false);
 
-  // Require login
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" state={{ from: "/checkout" }} replace />;
   }
@@ -53,12 +54,13 @@ const Checkout = () => {
     }
 
     try {
-        // Chama a API do backend para finalizar a compra, abater estoque e registrar o pedido
         await checkoutOrderApi(payment, delivery, token);
 
-        // Atualiza o estado global puxando do banco de dados atualizado
         await refreshCart();
         await refreshProducts();
+        
+        await loadMyOrders();
+        if (isAdmin) await loadAllOrders();
 
         toast.success("Pedido realizado com sucesso!");
         navigate("/minha-conta");
