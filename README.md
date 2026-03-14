@@ -4,7 +4,7 @@ Este é um protótipo de sistema **com backend e frontend** de um e-commerce des
 
 O sistema atua como uma **plataforma completa de vendas**, realizando a gestão do catálogo de livros físicos, e-books e kits, controle de estoque em tempo real, fluxo de carrinho e checkout, além de gerar notificações automatizadas por e-mail e fornecer painéis dedicados para clientes e administradores.
 
-> Link do deploy: **https://compia-webstore.vercel.app/**
+**Link do deploy: https://compia-webstore.vercel.app/**
 
 ## 👨‍🔧 Integrantes
 
@@ -89,7 +89,7 @@ Ainda, popule o banco de dados com o administrador:
 python3 -m scripts.seed_admin
 ```
 
-> ⚠️ **Importante!** Credenciais para logar como administrador na página de login:
+⚠️ **Importante!** Credenciais para logar como administrador na página de login:
 ```bash
 Login: admin@email.com
 Senha: admin
