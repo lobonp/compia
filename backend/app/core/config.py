@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     EMAIL_PORT: int = 587
     EMAIL_USER: str
     EMAIL_PASSWORD: str
+    EMAIL_ENABLED: bool = True
+    EMAIL_PROVIDER: str = "smtp"  # smtp | resend
+    RESEND_API_KEY: str = ""
+    RESEND_FROM: str = ""
 
     API_BASE: str
     AUTH_BASE: str
