@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, BackgroundTasks
 from sqlalchemy.orm import Session
 from typing import List
 
@@ -12,10 +12,11 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 @router.post("/checkout")
 def checkout(
     data: OrderCreate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     user = Depends(get_current_user)
 ):
-    return OrderService.checkout(db, int(user["user_id"]), data)
+    return OrderService.checkout(db, int(user["user_id"]), data, background_tasks)
 
 @router.get("/my-orders", response_model=List[OrderResponse])
 def get_my_orders(
