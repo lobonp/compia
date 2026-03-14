@@ -66,6 +66,12 @@ const ClientArea = () => {
                     ? `${order.items[0].product.title} ${extraItems > 0 ? `(+ ${extraItems} ${extraItems === 1 ? 'item' : 'itens'})` : ""}`
                     : `Pedido #${order.id}`;
 
+                  const itemsTotal = order.items.reduce(
+                    (sum, item) => sum + item.product.price * item.quantity,
+                    0
+                  );
+                  const shippingTotal = Math.max(order.totalPrice - itemsTotal, 0);
+
                   return (
                     <div key={order.id} className="rounded-lg border border-border bg-muted/30 p-4">
                       <div className="mb-3 flex items-center justify-between">
@@ -98,13 +104,25 @@ const ClientArea = () => {
                           );
                         })}
                       </div>
-                      <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-                        <span className="text-xs text-muted-foreground">
-                          {new Date(order.createdAt).toLocaleDateString("pt-BR")}
-                        </span>
-                        <span className="font-heading font-bold">
-                          R$ {order.totalPrice.toFixed(2).replace(".", ",")}
-                        </span>
+                      <div className="mt-3 space-y-2 border-t border-border pt-3">
+                        <div className="flex items-center justify-between text-sm text-muted-foreground">
+                          <span>Itens</span>
+                          <span>R$ {itemsTotal.toFixed(2).replace(".", ",")}</span>
+                        </div>
+                        {shippingTotal > 0 && (
+                          <div className="flex items-center justify-between text-sm text-muted-foreground">
+                            <span>Frete</span>
+                            <span>R$ {shippingTotal.toFixed(2).replace(".", ",")}</span>
+                          </div>
+                        )}
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">
+                            {new Date(order.createdAt).toLocaleDateString("pt-BR")}
+                          </span>
+                          <span className="font-heading font-bold">
+                            R$ {order.totalPrice.toFixed(2).replace(".", ",")}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
