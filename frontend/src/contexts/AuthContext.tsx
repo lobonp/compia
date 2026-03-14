@@ -25,16 +25,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const token = localStorage.getItem("compia_token");
+    const storedEmail = localStorage.getItem("compia_email");
     if (token) {
       try {
         const payload = JSON.parse(atob(token.split('.')[1]));
         setUser({
-          email: "usuario@autenticado.com",
-          name: "Usuário",
+          email: storedEmail || "usuario@autenticado.com",
+          name: storedEmail || "Usuário",
           role: payload.role as UserRole
         });
       } catch (e) {
         localStorage.removeItem("compia_token");
+        localStorage.removeItem("compia_email");
       }
     }
   }, []);
@@ -45,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const token = data.access_token;
       
       localStorage.setItem("compia_token", token);
+      localStorage.setItem("compia_email", email);
       const payload = JSON.parse(atob(token.split('.')[1]));
       
       setUser({ 
@@ -70,6 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     localStorage.removeItem("compia_token");
+    localStorage.removeItem("compia_email");
     setUser(null);
   }, []);
 
