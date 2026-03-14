@@ -8,6 +8,7 @@ from app.models.product import Product
 from app.models.order import Order, OrderItem
 from app.models.user import User
 from app.schemas.order import OrderCreate
+from fastapi import BackgroundTasks
 from app.utils.email_sender import send_email
 
 logger = logging.getLogger("app")
@@ -15,7 +16,7 @@ logger = logging.getLogger("app")
 class OrderService:
 
     @staticmethod
-    def checkout(db: Session, user_id: int, data: OrderCreate):
+    def checkout(db: Session, user_id: int, data: OrderCreate, background_tasks: BackgroundTasks | None = None):
         user = db.query(User).filter(User.id == user_id).first()
         if not user:
             raise HTTPException(status_code=404, detail="Usuário não encontrado")
@@ -122,12 +123,21 @@ class OrderService:
                 f"Obrigado por comprar conosco!"
             )
 
-            send_email(
-                to=user.email,
-                subject=email_subject,
-                body=email_body
-            )
-            logger.info(f"Email sent successfully for order #{order.id} to {user.email}")
+            if background_tasks is not None:
+                background_tasks.add_task(
+                    send_email,
+                    to=user.email,
+                    subject=email_subject,
+                    body=email_body
+                )
+                logger.info(f"Email queued for order #{order.id} to {user.email}")
+            else:
+                send_email(
+                    to=user.email,
+                    subject=email_subject,
+                    body=email_body
+                )
+                logger.info(f"Email sent successfully for order #{order.id} to {user.email}")
         except Exception as e:
             logger.error(f"Failed to send email for order #{order.id} to {user.email}: {e}")
 
