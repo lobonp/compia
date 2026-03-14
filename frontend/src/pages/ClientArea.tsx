@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Layout } from "@/components/layout/Layout";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrders } from "@/contexts/OrderContext";
@@ -17,7 +18,11 @@ const statusLabels: Record<string, { label: string; variant: "default" | "second
 
 const ClientArea = () => {
   const { user, logout, isAuthenticated } = useAuth();
-  const { orders } = useOrders();
+  const { orders, loadMyOrders } = useOrders();
+
+  useEffect(() => {
+    loadMyOrders();
+  }, [loadMyOrders]);
 
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
 
