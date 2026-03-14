@@ -9,7 +9,7 @@ import { useProducts } from "@/contexts/ProductContext";
 import { useOrders } from "@/contexts/OrderContext";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { checkoutOrderApi, quoteShippingApi } from "@/lib/api";
+import { checkoutOrderApi, createPaymentApi, quoteShippingApi } from "@/lib/api";
 import { ShippingOption, ShippingProduct } from "@/lib/types";
 
 type PaymentMethod = "card" | "pix";
@@ -30,6 +30,11 @@ const Checkout = () => {
   const [shippingError, setShippingError] = useState<string | null>(null);
   const [isShippingLoading, setIsShippingLoading] = useState(false);
   const [selectedShippingId, setSelectedShippingId] = useState<string | null>(null);
+  const [cardNumber, setCardNumber] = useState("");
+  const [cardExpiry, setCardExpiry] = useState("");
+  const [cardCvv, setCardCvv] = useState("");
+  const [cardName, setCardName] = useState("");
+  const [pixCode, setPixCode] = useState<string | null>(null);
 
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" state={{ from: "/checkout" }} replace />;
@@ -40,6 +45,12 @@ const Checkout = () => {
   const selectedShipping = shippingOptions.find((o, i) => String(o.id ?? i) === selectedShippingId);
   const shippingCost = Number(selectedShipping?.custom_price || selectedShipping?.price || 0);
   const totalWithShipping = totalPrice + (delivery === "shipping" && hasPhysical ? shippingCost : 0);
+  const needsShippingInfo = delivery === "shipping" && hasPhysical;
+  const needsCardInfo = payment === "card";
+
+  const cartFieldsOk =
+    (!needsShippingInfo || (cep.trim().length >= 8 && !!selectedShippingId)) &&
+    (!needsCardInfo || (!!cardNumber && !!cardExpiry && !!cardCvv && !!cardName));
 
   if (items.length === 0) {
     return (
@@ -54,6 +65,10 @@ const Checkout = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!cartFieldsOk) {
+      toast.error("Preencha todos os campos obrigatorios para finalizar a compra.");
+      return;
+    }
     setIsLoading(true);
 
     const token = localStorage.getItem("compia_token");
@@ -64,7 +79,21 @@ const Checkout = () => {
     }
 
     try {
-        await checkoutOrderApi(payment, delivery, token);
+        const paymentResult = await createPaymentApi({
+          method: payment,
+          amount: totalWithShipping,
+          card_number: payment === "card" ? cardNumber : undefined,
+          card_name: payment === "card" ? cardName : undefined,
+          card_expiry: payment === "card" ? cardExpiry : undefined,
+          card_cvv: payment === "card" ? cardCvv : undefined,
+        });
+
+        if (paymentResult.method === "pix" && paymentResult.pix_qr_code) {
+          setPixCode(paymentResult.pix_qr_code);
+          toast.success("PIX gerado com sucesso!");
+        }
+
+        await checkoutOrderApi(payment, delivery, token, totalWithShipping - totalPrice);
 
         await refreshCart();
         await refreshProducts();
@@ -238,19 +267,45 @@ const Checkout = () => {
 
               {payment === "card" && (
                 <div className="mt-4 space-y-3">
-                  <input placeholder="Número do cartão" className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                  <input
+                    placeholder="Número do cartão"
+                    value={cardNumber}
+                    onChange={(e) => setCardNumber(e.target.value)}
+                    className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    required
+                  />
                   <div className="grid grid-cols-2 gap-3">
-                    <input placeholder="Validade (MM/AA)" className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
-                    <input placeholder="CVV" className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                    <input
+                      placeholder="Validade (MM/AA)"
+                      value={cardExpiry}
+                      onChange={(e) => setCardExpiry(e.target.value)}
+                      className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      required
+                    />
+                    <input
+                      placeholder="CVV"
+                      value={cardCvv}
+                      onChange={(e) => setCardCvv(e.target.value)}
+                      className="rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                      required
+                    />
                   </div>
-                  <input placeholder="Nome no cartão" className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring" />
+                  <input
+                    placeholder="Nome no cartão"
+                    value={cardName}
+                    onChange={(e) => setCardName(e.target.value)}
+                    className="w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm outline-none focus:ring-2 focus:ring-ring"
+                    required
+                  />
                 </div>
               )}
 
               {payment === "pix" && (
                 <div className="mt-4 flex flex-col items-center rounded-lg border border-border bg-muted/50 p-6">
                   <QrCode className="mb-3 h-32 w-32 text-secondary" />
-                  <p className="text-sm text-muted-foreground">O QR Code será gerado após a confirmação do pedido</p>
+                  <p className="text-sm text-muted-foreground">
+                    {pixCode ? `Chave PIX: ${pixCode}` : "O QR Code será gerado após a confirmação do pedido"}
+                  </p>
                 </div>
               )}
             </div>
@@ -282,7 +337,7 @@ const Checkout = () => {
             </div>
             <Button
               type="submit"
-              disabled={isLoading || (delivery === "shipping" && hasPhysical && !selectedShippingId)}
+              disabled={isLoading || !cartFieldsOk}
               size="lg"
               className="w-full bg-secondary text-secondary-foreground hover:bg-secondary/90"
             >

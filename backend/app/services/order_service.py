@@ -54,6 +54,10 @@ class OrderService:
                 "price": product.price
             })
 
+        shipping_cost = data.shipping_cost or 0
+        if needs_shipping and data.delivery_method == "shipping":
+            total_price += max(shipping_cost, 0)
+
         # Se for só e-book, o status já é "Entregue". Se tiver livro físico/kit, "Confirmado".
         initial_status = "confirmed" if needs_shipping else "delivered"
 

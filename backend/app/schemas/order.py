@@ -16,6 +16,7 @@ class OrderItemResponse(BaseModel):
 class OrderCreate(BaseModel):
     payment_method: str
     delivery_method: str
+    shipping_cost: float = 0
 
 class OrderResponse(BaseModel):
     id: int
