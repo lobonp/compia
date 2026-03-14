@@ -1,11 +1,11 @@
 import { categories } from "./mock-data";
 import { Product, Category, ShippingProduct } from "./types";
 
-const API_BASE = "http://localhost:8000/products";
-const AUTH_BASE = "http://localhost:8000/auth";
-const CART_BASE = "http://localhost:8000/cart";
-const ORDER_BASE = "http://localhost:8000/orders";
-const SHIPPING_BASE = "http://localhost:8000/shipping";
+const AUTH_BASE = import.meta.env.VITE_BASE_URL
+const API_BASE = import.meta.env.VITE_API_BASE
+const SHIPPING_BASE = import.meta.env.VITE_SHIPPING_BASE
+const CART_BASE = import.meta.env.VITE_CART_BASE
+const ORDER_BASE = import.meta.env.VITE_ORDER_BASE
 
 export async function loginUser(email: string, password: string) {
   const formData = new URLSearchParams();
