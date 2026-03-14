@@ -10,7 +10,9 @@ from app.routers.product_router import router as product_router
 from app.routers.cart_router import router as cart_router
 from app.routers.order_router import router as order_router
 from app.routers.shipping_router import router as shipping_router
+from app.routers.payment_router import router as payment_router
 from scripts.seed_admin import seed_admin
+from scripts.seed_products import seed_products
 from app.core.logger import setup_logger
 
 logger = logging.getLogger(__name__)
@@ -38,6 +40,7 @@ app.add_middleware(
 @app.on_event("startup")
 def on_startup():
     seed_admin()
+    seed_products()
 
 def main():
     Base.metadata.create_all(bind=engine)
@@ -47,6 +50,7 @@ def main():
     app.include_router(cart_router)
     app.include_router(order_router)
     app.include_router(shipping_router)
+    app.include_router(payment_router)
     
 
     @app.get("/")

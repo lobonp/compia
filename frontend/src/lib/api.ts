@@ -6,6 +6,7 @@ const API_BASE = import.meta.env.VITE_API_BASE
 const SHIPPING_BASE = import.meta.env.VITE_SHIPPING_BASE
 const CART_BASE = import.meta.env.VITE_CART_BASE
 const ORDER_BASE = import.meta.env.VITE_ORDER_BASE
+const PAYMENT_BASE = import.meta.env.VITE_PAYMENT_BASE
 
 export async function loginUser(email: string, password: string) {
   const formData = new URLSearchParams();
@@ -139,8 +140,8 @@ export async function addToCartApi(productId: string, quantity: number, token: s
     body: JSON.stringify({ product_id: Number(productId), quantity })
   });
   if (!response.ok) {
-     const err = await response.json();
-     throw new Error(err.detail || "Erro ao adicionar ao carrinho");
+    const err = await response.json();
+    throw new Error(err.detail || "Erro ao adicionar ao carrinho");
   }
   return response.json();
 }
@@ -151,8 +152,8 @@ export async function updateCartItemApi(productId: string, quantity: number, tok
     headers: { "Authorization": `Bearer ${token}` }
   });
   if (!response.ok) {
-     const err = await response.json();
-     throw new Error(err.detail || "Erro ao atualizar carrinho");
+    const err = await response.json();
+    throw new Error(err.detail || "Erro ao atualizar carrinho");
   }
   return response.json();
 }
@@ -166,14 +167,14 @@ export async function removeFromCartApi(productId: string, token: string) {
   return response.json();
 }
 
-export async function checkoutOrderApi(paymentMethod: string, deliveryMethod: string, token: string) {
+export async function checkoutOrderApi(paymentMethod: string, deliveryMethod: string, token: string, shippingCost: number) {
   const response = await fetch(`${ORDER_BASE}/checkout`, {
     method: "POST",
-    headers: { 
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${token}` 
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${token}`
     },
-    body: JSON.stringify({ payment_method: paymentMethod, delivery_method: deliveryMethod })
+    body: JSON.stringify({ payment_method: paymentMethod, delivery_method: deliveryMethod, shipping_cost: shippingCost })
   });
   if (!response.ok) {
     const errorData = await response.json();
@@ -224,6 +225,28 @@ export async function quoteShippingApi(toPostalCode: string, products: ShippingP
   if (!response.ok) {
     const errorData = await response.json();
     throw new Error(errorData.detail || "Erro ao calcular frete");
+  }
+
+  return response.json();
+}
+
+export async function createPaymentApi(payload: {
+  method: "pix" | "card";
+  amount: number;
+  card_number?: string;
+  card_name?: string;
+  card_expiry?: string;
+  card_cvv?: string;
+}) {
+  const response = await fetch(`${PAYMENT_BASE}/create`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json();
+    throw new Error(errorData.detail || "Erro ao processar pagamento");
   }
 
   return response.json();
